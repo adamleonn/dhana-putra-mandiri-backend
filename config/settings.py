@@ -128,7 +128,7 @@ if DATABASE_URL:
             'PASSWORD': _db.password or '',
             'HOST': _db.hostname or 'localhost',
             'PORT': str(_db.port or 5432),
-            'CONN_MAX_AGE': int(os.getenv('DB_CONN_MAX_AGE', '60')),
+            'CONN_MAX_AGE': int(os.getenv('DB_CONN_MAX_AGE', '0' if os.getenv('VERCEL') else '60')),
             'OPTIONS': _db_options,
         }
     }
