@@ -24,6 +24,7 @@ def calculate_abc_classification() -> Dict[str, List[Dict[str, Any]]]:
     for item in product_values:
         p = item['product']
         val = item['value']
+        prev_cumulative = cumulative
         if total_portfolio_value > Decimal('0.00'):
             percentage = (val / total_portfolio_value) * Decimal('100.00')
             cumulative += percentage
@@ -31,16 +32,15 @@ def calculate_abc_classification() -> Dict[str, List[Dict[str, Any]]]:
             percentage = Decimal('0.00')
             cumulative = Decimal('0.00')
 
-        if cumulative <= Decimal('80.00'):
+        if prev_cumulative < Decimal('80.00') and total_portfolio_value > Decimal('0.00'):
             new_class = 'A'
-        elif cumulative <= Decimal('95.00'):
+        elif prev_cumulative < Decimal('95.00') and total_portfolio_value > Decimal('0.00'):
             new_class = 'B'
         else:
             new_class = 'C'
 
         p.abc_class = new_class
-        p.save(update_fields=['abc_class'])
-
+        days = p.estimated_days_of_stock
         classified[new_class].append({
             'sku': p.sku,
             'name': p.name,
@@ -50,8 +50,11 @@ def calculate_abc_classification() -> Dict[str, List[Dict[str, Any]]]:
             'percentage': round(float(percentage), 2),
             'cumulative_percentage': round(float(cumulative), 2),
             'abc_class': new_class,
-            'estimated_runway_days': p.estimated_stock_days,
-            'is_stock_below_28_days': p.is_stock_below_28_days
+            'estimated_runway_days': float(days),
+            'lead_time_days': p.lead_time_days,
+            'is_stock_below_lead_time': days < p.lead_time_days,
+            'is_stock_below_28_days': days < Decimal('28.0'),
         })
 
+    Product.objects.bulk_update([item['product'] for item in product_values], ['abc_class'])
     return classified

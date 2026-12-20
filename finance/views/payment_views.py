@@ -1,7 +1,9 @@
 from decimal import Decimal
+from datetime import date
 from rest_framework import viewsets, permissions, status
 from rest_framework.response import Response
 from django.core.exceptions import ValidationError
+from django.utils.dateparse import parse_date
 from core.permissions import DEFAULT_PERMISSIONS, MANAGEMENT, DIREKTUR_ADMIN
 from finance.models import Payment, SalesInvoice, ChartOfAccounts
 from inventory.models import GoodsReceipt
@@ -44,6 +46,15 @@ class PaymentViewSet(viewsets.ModelViewSet):
                 {'error': "Parameter 'cash_bank_account' dan 'payment_date' wajib diisi."},
                 status=status.HTTP_400_BAD_REQUEST
             )
+
+        if not isinstance(payment_date, date):
+            parsed_date = parse_date(str(payment_date))
+            if not parsed_date:
+                return Response(
+                    {'error': "Format 'payment_date' tidak valid. Gunakan YYYY-MM-DD."},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+            payment_date = parsed_date
 
         try:
             cash_bank_account = ChartOfAccounts.objects.get(pk=cash_bank_account_id)

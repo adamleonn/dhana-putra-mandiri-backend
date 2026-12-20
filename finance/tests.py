@@ -197,6 +197,65 @@ class FinanceSecurityAndLogicTests(TestCase):
         res_anon = self.client.get("/api/inventory/products/")
         self.assertEqual(res_anon.status_code, status.HTTP_401_UNAUTHORIZED)
 
+    def test_br02_profit_reconciliation_scenario(self):
+        """
+        Verifikasi Skenario Penerimaan Keuangan BR-02 (Bab 5.4.4):
+        - Penjualan (COA 4100)       : Rp7.720.000
+        - HPP / COGS (COA 5100)      : Rp7.120.000  -> Laba Kotor = Rp600.000
+        - Beban Bongkar (COA 6120)   : Rp200.000
+        - Lembur Logistik (COA 6110) : Rp170.000
+        - Laba Bersih Operasional    : Rp230.000 (berimbang di Buku Besar)
+        """
+        ChartOfAccounts.objects.create(account_code='5100', name='HPP', account_type='EXPENSE')
+        ChartOfAccounts.objects.create(account_code='6110', name='Beban Gaji & Lembur', account_type='EXPENSE')
+        ChartOfAccounts.objects.create(account_code='6120', name='Beban Bongkar Muat', account_type='EXPENSE')
+
+        # 1. Jurnal Penjualan & HPP
+        create_journal_entry(
+            transaction_date=self.today,
+            reference_type='DELIVERY',
+            reference_id='BR02-DEL-01',
+            description='Penjualan & HPP skenario BR-02',
+            lines=[
+                {'account_code': '1130', 'debit': Decimal('7720000.00'), 'credit': Decimal('0.00')},
+                {'account_code': '4100', 'debit': Decimal('0.00'), 'credit': Decimal('7720000.00')},
+                {'account_code': '5100', 'debit': Decimal('7120000.00'), 'credit': Decimal('0.00')},
+                {'account_code': '1140', 'debit': Decimal('0.00'), 'credit': Decimal('7120000.00')},
+            ],
+            posted_by=self.direktur,
+        )
+
+        # 2. Jurnal Beban Kuli Bongkar (6120) & Lembur Logistik (6110)
+        create_journal_entry(
+            transaction_date=self.today,
+            reference_type='EXPENSE',
+            reference_id='BR02-EXP-01',
+            description='Beban bongkar muat & lembur logistik skenario BR-02',
+            lines=[
+                {'account_code': '6120', 'debit': Decimal('200000.00'), 'credit': Decimal('0.00')},
+                {'account_code': '6110', 'debit': Decimal('170000.00'), 'credit': Decimal('0.00')},
+                {'account_code': '1110', 'debit': Decimal('0.00'), 'credit': Decimal('370000.00')},
+            ],
+            posted_by=self.direktur,
+        )
+
+        from django.db.models import Sum
+        lines = GeneralLedgerLine.objects.filter(ledger_entry__period=self.period)
+        rev = lines.filter(account__account_code='4100').aggregate(s=Sum('credit'))['s'] or Decimal('0.00')
+        hpp = lines.filter(account__account_code='5100').aggregate(s=Sum('debit'))['s'] or Decimal('0.00')
+        unloading = lines.filter(account__account_code='6120').aggregate(s=Sum('debit'))['s'] or Decimal('0.00')
+        overtime = lines.filter(account__account_code='6110').aggregate(s=Sum('debit'))['s'] or Decimal('0.00')
+
+        gross_profit = rev - hpp
+        net_profit = gross_profit - unloading - overtime
+
+        self.assertEqual(rev, Decimal('7720000.00'))
+        self.assertEqual(hpp, Decimal('7120000.00'))
+        self.assertEqual(gross_profit, Decimal('600000.00'))
+        self.assertEqual(unloading, Decimal('200000.00'))
+        self.assertEqual(overtime, Decimal('170000.00'))
+        self.assertEqual(net_profit, Decimal('230000.00'))
+
 
 class DatabaseTriggerBalanceTests(TransactionTestCase):
     def test_postgresql_trigger_rejects_unbalanced_lines_at_commit(self):

@@ -102,6 +102,7 @@ class PurchaseOrderSerializer(RoleFilteredSerializerMixin, serializers.ModelSeri
         if request and request.user.is_authenticated:
             validated_data['created_by'] = request.user
 
+        validated_data.pop('items', None)
         po = PurchaseOrder.objects.create(**validated_data)
         for item_data in items_data:
             product = Product.objects.get(pk=item_data['product'])
@@ -288,6 +289,7 @@ class DeliverySerializer(RoleFilteredSerializerMixin, serializers.ModelSerialize
             validated_data['created_by'] = request.user
 
         items_data = self.context.get('request').data.get('items', [])
+        validated_data.pop('items', None)
         delivery = Delivery.objects.create(**validated_data)
 
         for item_data in items_data:

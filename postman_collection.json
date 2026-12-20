@@ -138,7 +138,7 @@
                   "pm.test('Direktur sees HPP', function () {",
                   "    var data = pm.response.json();",
                   "    var item = (data.results && data.results.length > 0) ? data.results[0] : data[0];",
-                  "    pm.expect(item).to.have.property('current_hpp');",
+                  "    pm.expect(item).to.have.property('moving_average_hpp');",
                   "    pm.environment.set('product_id', item.id);",
                   "});"
                 ],
@@ -206,7 +206,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"supplier\": \"{{supplier_id}}\",\n  \"receipt_date\": \"2026-11-10\",\n  \"transport_cost\": \"800000.00\",\n  \"unloading_cost\": \"200000.00\",\n  \"driver_name\": \"Pak Slamet\",\n  \"vehicle_number\": \"B 9999 DPM\",\n  \"notes\": \"Penerimaan stok minyak goreng batch baru\",\n  \"items\": [\n    {\n      \"product\": \"{{product_id}}\",\n      \"qty_received\": \"100.00\",\n      \"unit_cost\": \"170000.00\"\n    }\n  ]\n}"
+              "raw": "{\n  \"supplier\": \"{{supplier_id}}\",\n  \"receipt_date\": \"2026-12-20\",\n  \"transport_cost\": \"800000.00\",\n  \"unloading_cost\": \"200000.00\",\n  \"driver_name\": \"Pak Slamet\",\n  \"vehicle_number\": \"B 9999 DPM\",\n  \"notes\": \"Penerimaan stok minyak goreng batch baru\",\n  \"items\": [\n    {\n      \"product\": \"{{product_id}}\",\n      \"qty_ordered\": \"100.00\",\n      \"qty_actual\": \"100.00\",\n      \"purchase_price\": \"170000.00\"\n    }\n  ]\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/inventory/goods-receipts/",
@@ -278,7 +278,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"customer\": \"{{customer_id}}\",\n  \"invoice_date\": \"2026-11-10\",\n  \"payment_term_days\": 30,\n  \"payment_method\": \"credit\",\n  \"notes\": \"Draf pesanan invoice oleh Admin\",\n  \"items\": [\n    {\n      \"product\": \"{{product_id}}\",\n      \"qty_ordered\": \"20.00\",\n      \"unit_price\": \"200000.00\",\n      \"discount_amount\": \"0.00\"\n    }\n  ]\n}"
+              "raw": "{\n  \"customer\": \"{{customer_id}}\",\n  \"invoice_date\": \"2026-12-20\",\n  \"due_date\": \"2027-01-19\",\n  \"payment_method\": \"credit\",\n  \"notes\": \"Draf pesanan invoice oleh Admin\",\n  \"items\": [\n    {\n      \"product\": \"{{product_id}}\",\n      \"qty_ordered\": \"20.00\",\n      \"unit_price\": \"200000.00\",\n      \"discount_amount\": \"0.00\"\n    }\n  ]\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/finance/sales-invoices/",
@@ -321,7 +321,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"sales_invoice\": \"{{invoice_id}}\",\n  \"customer\": \"{{customer_id}}\",\n  \"delivery_date\": \"2026-11-10\",\n  \"driver_name\": \"Pak Joko Express\",\n  \"vehicle_number\": \"B 5678 DPM\",\n  \"notes\": \"Pengiriman Surat Jalan ke Pelanggan\",\n  \"items\": [\n    {\n      \"product\": \"{{product_id}}\",\n      \"sales_invoice_item\": \"{{invoice_item_id}}\",\n      \"qty\": \"20.00\"\n    }\n  ]\n}"
+              "raw": "{\n  \"sales_invoice\": \"{{invoice_id}}\",\n  \"customer\": \"{{customer_id}}\",\n  \"delivery_date\": \"2026-12-20\",\n  \"driver_name\": \"Pak Joko Express\",\n  \"vehicle_number\": \"B 5678 DPM\",\n  \"notes\": \"Pengiriman Surat Jalan ke Pelanggan\",\n  \"items\": [\n    {\n      \"product\": \"{{product_id}}\",\n      \"sales_invoice_item\": \"{{invoice_item_id}}\",\n      \"qty\": \"20.00\"\n    }\n  ]\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/inventory/deliveries/",
@@ -465,7 +465,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"category\": \"customer_receipt\",\n  \"payment_method\": \"bank_transfer\",\n  \"cash_bank_account\": \"{{cash_bank_id}}\",\n  \"sales_invoice\": \"{{invoice_id}}\",\n  \"amount\": \"4000000.00\",\n  \"payment_date\": \"2026-11-10\",\n  \"reference_number\": \"TRX-BCA-887766\",\n  \"notes\": \"Pelunasan piutang faktur via transfer BCA\"\n}"
+              "raw": "{\n  \"category\": \"customer_receipt\",\n  \"payment_method\": \"bank_transfer\",\n  \"cash_bank_account\": \"{{cash_bank_id}}\",\n  \"sales_invoice\": \"{{invoice_id}}\",\n  \"amount\": \"4000000.00\",\n  \"payment_date\": \"2026-12-20\",\n  \"reference_number\": \"TRX-BCA-887766\",\n  \"notes\": \"Pelunasan piutang faktur via transfer BCA\"\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/finance/payments/",
@@ -750,7 +750,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"employee\": \"{{employee_id}}\",\n  \"record_date\": \"2026-11-10\",\n  \"record_type\": \"OVERTIME_LOG\",\n  \"title\": \"Lembur Bongkar Muat Barang\",\n  \"description\": \"Lembur 3 jam shift malam pembongkaran muatan truk supplier\",\n  \"hours\": \"3.00\",\n  \"hourly_rate\": \"35000.00\"\n}"
+              "raw": "{\n  \"employee\": \"{{employee_id}}\",\n  \"record_date\": \"2026-12-20\",\n  \"record_type\": \"OVERTIME_LOG\",\n  \"title\": \"Lembur Bongkar Muat Barang\",\n  \"description\": \"Lembur 3 jam shift malam pembongkaran muatan truk supplier\",\n  \"hours\": \"3.00\",\n  \"hourly_rate\": \"35000.00\"\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/hr/labor-records/",
@@ -786,7 +786,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"period_month\": 11,\n  \"period_year\": 2026\n}"
+              "raw": "{\n  \"period_month\": 12,\n  \"period_year\": 2026\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/hr/payroll-slips/generate_monthly/",
@@ -874,7 +874,7 @@
                   "pm.test('All monetary fields stripped for Gudang', function () {",
                   "    var data = pm.response.json();",
                   "    var item = (data.results && data.results.length > 0) ? data.results[0] : data[0];",
-                  "    pm.expect(item).to.not.have.property('current_hpp');",
+                  "    pm.expect(item).to.not.have.property('moving_average_hpp');",
                   "    pm.expect(item).to.not.have.property('stock_value');",
                   "    pm.expect(item).to.not.have.property('selling_price');",
                   "});"

@@ -5,6 +5,7 @@ Enterprise-hardened distribution, inventory logistics, double-entry finance, and
 
 import os
 from pathlib import Path
+from urllib.parse import urlparse, parse_qs
 from dotenv import load_dotenv
 from django.core.exceptions import ImproperlyConfigured
 
@@ -32,10 +33,11 @@ if not SECRET_KEY:
     SECRET_KEY = 'django-insecure-wc!1lnmg&*he3kw=bi#v0v9w6gjkk7%1m8gngv^o!7yn!xp^w)'
 
 # Production Safeguards
+DATABASE_URL = os.getenv('DATABASE_URL', '').strip()
 if APP_ENV == 'production':
     if DEBUG:
         raise ImproperlyConfigured("DEBUG dilarang aktif pada environment production!")
-    if os.getenv('DB_PASSWORD') in ('postgres', '', None):
+    if not DATABASE_URL and os.getenv('DB_PASSWORD') in ('postgres', '', None):
         raise ImproperlyConfigured("DB_PASSWORD tidak boleh menggunakan password default pada production!")
 
 ALLOWED_HOSTS = env_list('ALLOWED_HOSTS', 'localhost,127.0.0.1')
@@ -69,6 +71,7 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     'corsheaders.middleware.CorsMiddleware',
     'django.middleware.security.SecurityMiddleware',
+    'django.middleware.gzip.GZipMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -76,6 +79,17 @@ MIDDLEWARE = [
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
+
+try:
+    import whitenoise  # noqa: F401
+    MIDDLEWARE.insert(2, 'whitenoise.middleware.WhiteNoiseMiddleware')
+    STORAGES = {
+        'staticfiles': {
+            'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage',
+        },
+    }
+except ImportError:
+    pass
 
 ROOT_URLCONF = 'config.urls'
 
@@ -97,17 +111,39 @@ TEMPLATES = [
 WSGI_APPLICATION = 'config.wsgi.application'
 
 # Database Configuration (PostgreSQL strictly required for select_for_update & ExclusionConstraints)
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.postgresql',
-        'NAME': os.getenv('DB_NAME', 'dhana_putra_db'),
-        'USER': os.getenv('DB_USER', 'postgres'),
-        'PASSWORD': os.getenv('DB_PASSWORD', 'postgres'),
-        'HOST': os.getenv('DB_HOST', 'localhost'),
-        'PORT': os.getenv('DB_PORT', '5432'),
-        'CONN_MAX_AGE': int(os.getenv('DB_CONN_MAX_AGE', '60')),
+if DATABASE_URL:
+    _db = urlparse(DATABASE_URL)
+    _db_options = {}
+    _qs = parse_qs(_db.query)
+    if 'sslmode' in _qs:
+        _db_options['sslmode'] = _qs['sslmode'][0]
+    elif APP_ENV == 'production':
+        _db_options['sslmode'] = 'require'
+
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.postgresql',
+            'NAME': _db.path.lstrip('/'),
+            'USER': _db.username or '',
+            'PASSWORD': _db.password or '',
+            'HOST': _db.hostname or 'localhost',
+            'PORT': str(_db.port or 5432),
+            'CONN_MAX_AGE': int(os.getenv('DB_CONN_MAX_AGE', '60')),
+            'OPTIONS': _db_options,
+        }
     }
-}
+else:
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.postgresql',
+            'NAME': os.getenv('DB_NAME', 'dhana_putra_db'),
+            'USER': os.getenv('DB_USER', 'postgres'),
+            'PASSWORD': os.getenv('DB_PASSWORD', 'postgres'),
+            'HOST': os.getenv('DB_HOST', 'localhost'),
+            'PORT': os.getenv('DB_PORT', '5432'),
+            'CONN_MAX_AGE': int(os.getenv('DB_CONN_MAX_AGE', '60')),
+        }
+    }
 
 # Password validation
 AUTH_PASSWORD_VALIDATORS = [
@@ -198,6 +234,8 @@ if APP_ENV == 'production':
     SECURE_HSTS_PRELOAD = True
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
     SECURE_CONTENT_TYPE_NOSNIFF = True
+    SECURE_REFERRER_POLICY = 'same-origin'
+    X_FRAME_OPTIONS = 'DENY'
     if not (SESSION_COOKIE_SECURE and CSRF_COOKIE_SECURE):
         raise ImproperlyConfigured("Cookie Secure wajib aktif pada environment production!")
     if any(o.startswith('http://') for o in CORS_ALLOWED_ORIGINS + CSRF_TRUSTED_ORIGINS):

@@ -66,3 +66,8 @@ class FinancialReportsViewSet(viewsets.ViewSet):
         analytics = generate_pie_chart_analytics()
         return Response(analytics, status=status.HTTP_200_OK)
 
+    @action(detail=False, methods=['get'], url_path='brand-distribution')
+    def brand_distribution(self, request):
+        analytics = generate_pie_chart_analytics()
+        return Response(analytics, status=status.HTTP_200_OK)
+

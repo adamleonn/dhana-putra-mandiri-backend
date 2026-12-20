@@ -1,3 +1,4 @@
+import calendar
 from decimal import Decimal
 from datetime import date
 from django.core.management.base import BaseCommand
@@ -110,7 +111,8 @@ class Command(BaseCommand):
         self.stdout.write("--- Seeding Accounting Period ---")
         today = timezone.now().date()
         start_of_month = today.replace(day=1)
-        end_of_month = today.replace(day=28)
+        last_day = calendar.monthrange(today.year, today.month)[1]
+        end_of_month = today.replace(day=last_day)
         period_name = f"{today.year}-{today.month:02d}"
 
         current_period, _ = AccountingPeriod.objects.get_or_create(

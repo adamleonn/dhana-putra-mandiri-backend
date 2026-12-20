@@ -1,18 +1,46 @@
 from rest_framework import viewsets, status, permissions
 from rest_framework.decorators import action
 from rest_framework.response import Response
-from core.permissions import DEFAULT_PERMISSIONS, READ_ALL, DIREKTUR_ADMIN
+from core.permissions import DEFAULT_PERMISSIONS, READ_ALL, DIREKTUR_ADMIN, MANAGEMENT
 from inventory.models import Product
 from inventory.serializers import ProductSerializer
+from inventory.services.abc_service import calculate_abc_classification
+from inventory.services.ai_forecast_service import generate_ai_inventory_forecast
 
 
 class ProductViewSet(viewsets.ModelViewSet):
     queryset = Product.objects.all().prefetch_related('price_tiers')
     serializer_class = ProductSerializer
     permission_classes = DEFAULT_PERMISSIONS
-    role_access = {'read': READ_ALL, 'write': DIREKTUR_ADMIN, 'stock_estimation': READ_ALL}
+    role_access = {
+        'read': READ_ALL,
+        'write': DIREKTUR_ADMIN,
+        'stock_estimation': READ_ALL,
+        'abc_analysis': MANAGEMENT,
+        'ai_forecast': MANAGEMENT,
+    }
     filterset_fields = ['is_active', 'abc_class', 'uom', 'brand']
     search_fields = ['sku', 'name', 'brand']
+
+    @action(detail=False, methods=['get'], url_path='abc-analysis')
+    def abc_analysis(self, request):
+        result = calculate_abc_classification()
+        return Response(result, status=status.HTTP_200_OK)
+
+    @action(detail=False, methods=['get'], url_path='ai-forecast')
+    def ai_forecast(self, request):
+        horizon = request.query_params.get('horizon_days', 30)
+        lookback = request.query_params.get('lookback_days', 30)
+        try:
+            horizon_int = int(horizon)
+            lookback_int = int(lookback)
+        except (TypeError, ValueError):
+            return Response(
+                {'error': 'Parameter horizon_days dan lookback_days harus berupa angka.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        result = generate_ai_inventory_forecast(horizon_days=horizon_int, lookback_days=lookback_int)
+        return Response(result, status=status.HTTP_200_OK)
 
 
     @action(detail=False, methods=['get'], url_path='stock-estimation')

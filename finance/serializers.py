@@ -237,6 +237,7 @@ class SalesInvoiceSerializer(RoleFilteredSerializerMixin, serializers.ModelSeria
         validated_data['total_amount'] = max(Decimal('0.00'), subtotal - discount_amount)
         validated_data['status'] = 'draft'
 
+        validated_data.pop('items', None)
         invoice = SalesInvoice.objects.create(**validated_data)
 
         for item_data in items_data:

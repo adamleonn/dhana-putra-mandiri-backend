@@ -1,3 +1,4 @@
+import calendar
 from decimal import Decimal
 from datetime import date
 from django.test import TestCase
@@ -27,11 +28,12 @@ class HRBusinessLogicTests(TestCase):
         self.salary_payable = ChartOfAccounts.objects.create(account_code='2120', name='Hutang Gaji', account_type='LIABILITY')
         self.salary_expense = ChartOfAccounts.objects.create(account_code='6110', name='Beban Gaji', account_type='EXPENSE')
 
-        self.today = date(2026, 11, 15)
+        self.today = timezone.now().date()
+        last_day = calendar.monthrange(self.today.year, self.today.month)[1]
         self.period = AccountingPeriod.objects.create(
-            period_name='2026-11-HR',
-            start_date=date(2026, 11, 1),
-            end_date=date(2026, 11, 30),
+            period_name=f'{self.today.year}-{self.today.month:02d}-HR',
+            start_date=date(self.today.year, self.today.month, 1),
+            end_date=date(self.today.year, self.today.month, last_day),
             status='OPEN'
         )
 

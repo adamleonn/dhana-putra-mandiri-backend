@@ -1,6 +1,7 @@
 from decimal import Decimal
 from django.core.management.base import BaseCommand
-from django.core.management import call_command
+from django.contrib.auth.models import Group
+from core.roles import ROLE_TO_GROUP
 from finance.models import ChartOfAccounts
 
 
@@ -57,5 +58,10 @@ class Command(BaseCommand):
             else:
                 self.stdout.write(f"  [*] COA exists: {code} - {name}")
 
-        self.stdout.write("--- Seeding Groups & Roles ---")
-        call_command('seed_groups_and_roles')
+        self.stdout.write("--- Seeding Canonical RBAC Groups (4 Roles) ---")
+        for group_name in ROLE_TO_GROUP.values():
+            _, created = Group.objects.get_or_create(name=group_name)
+            if created:
+                self.stdout.write(self.style.SUCCESS(f"  [+] Created Group: {group_name}"))
+            else:
+                self.stdout.write(f"  [*] Group exists: {group_name}")

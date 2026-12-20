@@ -225,6 +225,48 @@ class InventoryBusinessLogicTests(TestCase):
             confirm_delivery_atomic(delivery, self.user_gudang)
 
 
+    def test_abc_analysis_and_ai_forecast_endpoints(self):
+        """
+        Verify /api/inventory/products/abc-analysis/ and /api/inventory/products/ai-forecast/:
+        - Direktur/Admin/Stakeholder get 200 OK with structured analytics
+        - Gudang gets 403 Forbidden (monetary valuation hidden)
+        """
+        from rest_framework.test import APIClient
+        from django.contrib.auth.models import Group
+
+        self.product.current_stock = Decimal('40.00')
+        self.product.moving_average_hpp = Decimal('170000.00')
+        self.product.stock_value = Decimal('6800000.00')
+        self.product.daily_consumption_rate = Decimal('10.00')
+        self.product.lead_time_days = 7  # runway = 4 days < lead_time 7 -> CRITICAL
+        self.product.save()
+
+        admin_grp, _ = Group.objects.get_or_create(name='Admin')
+        gudang_grp, _ = Group.objects.get_or_create(name='Gudang')
+        self.user_sales.groups.add(admin_grp)
+        self.user_gudang.groups.add(gudang_grp)
+
+        client = APIClient()
+
+        # Admin can access both abc-analysis and ai-forecast
+        client.force_authenticate(user=self.user_sales)
+        res_abc = client.get('/api/inventory/products/abc-analysis/')
+        self.assertEqual(res_abc.status_code, 200)
+        self.assertIn('A', res_abc.data)
+        self.assertEqual(len(res_abc.data['A']), 1)
+
+        res_ai = client.get('/api/inventory/products/ai-forecast/?horizon_days=30')
+        self.assertEqual(res_ai.status_code, 200)
+        self.assertEqual(res_ai.data['summary']['critical_count'], 1)
+        self.assertEqual(res_ai.data['forecasts'][0]['risk_level'], 'CRITICAL')
+        self.assertGreater(res_ai.data['forecasts'][0]['recommended_order_qty'], 0)
+
+        # Gudang must be blocked (403) because both endpoints expose monetary valuations
+        client.force_authenticate(user=self.user_gudang)
+        self.assertEqual(client.get('/api/inventory/products/abc-analysis/').status_code, 403)
+        self.assertEqual(client.get('/api/inventory/products/ai-forecast/').status_code, 403)
+
+
 class DeliveryConcurrencyTests(TransactionTestCase):
     def setUp(self):
         ChartOfAccounts.objects.create(account_code='1130', name='Piutang Usaha', account_type='ASSET')

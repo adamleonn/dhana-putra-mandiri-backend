@@ -74,3 +74,9 @@ staticfiles/
 # Keycloak user export (personal data) & local realm exports
 keycloak/users-import.json
 keycloak/*-export*.json
+
+# Local documents / binary exports / personal revision notes
+*.pdf
+*.docx
+*.xlsx
+docs/REVISI_TECHNICAL_DOCUMENT.md
