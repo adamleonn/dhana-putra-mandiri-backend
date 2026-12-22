@@ -260,8 +260,11 @@ class FinanceSecurityAndLogicTests(TestCase):
         self.client.force_authenticate(user=self.direktur)
         res = self.client.get('/api/finance/reports/summary/?report=sales-trends&year=2025')
         self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(res.data['status'], 'ok')
         self.assertIn('summary', res.data)
-        self.assertIn('points', res.data)
+        self.assertIsInstance(res.data['facts'], list)
+        self.assertGreater(len(res.data['facts']), 0)
+        self.assertIn('text', res.data['facts'][0])
 
         # Gudang must be blocked (403)
         self.client.force_authenticate(user=self.gudang_user)
