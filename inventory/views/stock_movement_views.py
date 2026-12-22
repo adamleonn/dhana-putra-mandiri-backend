@@ -1,10 +1,12 @@
 from rest_framework import viewsets, permissions
+from core.mixins import DateRangeFilterMixin
 from core.permissions import DEFAULT_PERMISSIONS, READ_ALL
 from inventory.models import StockMovement
 from inventory.serializers import StockMovementSerializer
 
 
-class StockMovementViewSet(viewsets.ReadOnlyModelViewSet):
+class StockMovementViewSet(DateRangeFilterMixin, viewsets.ReadOnlyModelViewSet):
+    date_filter_field = 'movement_date__date'
     queryset = StockMovement.objects.all().select_related(
         'product', 'created_by', 'goods_receipt_item', 'delivery_item'
     )

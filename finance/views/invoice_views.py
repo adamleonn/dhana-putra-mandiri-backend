@@ -3,13 +3,15 @@ from rest_framework import viewsets, permissions, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from django.core.exceptions import ValidationError
+from core.mixins import DateRangeFilterMixin
 from core.permissions import DEFAULT_PERMISSIONS, MANAGEMENT, DIREKTUR_ONLY, DIREKTUR_ADMIN
 from finance.models import SalesInvoice
 from finance.serializers import SalesInvoiceSerializer, SalesInvoiceRevisionSerializer
 from finance.services.revision_service import revise_sales_invoice_shortage
 
 
-class SalesInvoiceViewSet(viewsets.ModelViewSet):
+class SalesInvoiceViewSet(DateRangeFilterMixin, viewsets.ModelViewSet):
+    date_filter_field = 'invoice_date'
     queryset = SalesInvoice.objects.all().select_related(
         'customer', 'created_by', 'journal_entry', 'delivery'
     ).prefetch_related('items__product', 'revisions__revised_by')

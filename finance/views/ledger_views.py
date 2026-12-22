@@ -1,10 +1,12 @@
 from rest_framework import viewsets, permissions
+from core.mixins import DateRangeFilterMixin
 from core.permissions import DEFAULT_PERMISSIONS, DIREKTUR, STAKEHOLDER
 from finance.models import GeneralLedger
 from finance.serializers import GeneralLedgerSerializer
 
 
-class GeneralLedgerViewSet(viewsets.ReadOnlyModelViewSet):
+class GeneralLedgerViewSet(DateRangeFilterMixin, viewsets.ReadOnlyModelViewSet):
+    date_filter_field = 'date'
     queryset = GeneralLedger.objects.all().select_related(
         'period', 'posted_by', 'reversal_of'
     ).prefetch_related('lines__account')

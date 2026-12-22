@@ -4,6 +4,7 @@ from rest_framework import viewsets, permissions, status
 from rest_framework.response import Response
 from django.core.exceptions import ValidationError
 from django.utils.dateparse import parse_date
+from core.mixins import DateRangeFilterMixin
 from core.permissions import DEFAULT_PERMISSIONS, MANAGEMENT, DIREKTUR_ADMIN
 from finance.models import Payment, SalesInvoice, ChartOfAccounts
 from inventory.models import GoodsReceipt
@@ -15,7 +16,8 @@ from finance.services.payment_service import (
 )
 
 
-class PaymentViewSet(viewsets.ModelViewSet):
+class PaymentViewSet(DateRangeFilterMixin, viewsets.ModelViewSet):
+    date_filter_field = 'payment_date'
     queryset = Payment.objects.all().select_related(
         'cash_bank_account',
         'sales_invoice__customer',

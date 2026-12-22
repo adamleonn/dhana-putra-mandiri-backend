@@ -1,6 +1,48 @@
+from django.utils.dateparse import parse_date
 from rest_framework import serializers
 
 from core.roles import ADMIN, DIREKTUR, GUDANG, get_user_roles
+
+
+class DateRangeFilterMixin:
+    """
+    Reusable ViewSet mixin supporting date-range query parameters:
+    ?start_date= / ?end_date=, ?date_from= / ?date_to=, ?from= / ?to=,
+    or ?<date_field>__gte= / ?<date_field>__lte=.
+    """
+    date_filter_field: str | None = None
+
+    def filter_queryset(self, queryset):
+        qs = super().filter_queryset(queryset)
+        field = self.date_filter_field
+        if not field:
+            return qs
+
+        params = self.request.query_params
+        start_raw = (
+            params.get('start_date')
+            or params.get('date_from')
+            or params.get('from')
+            or params.get('since')
+            or params.get(f'{field}__gte')
+        )
+        end_raw = (
+            params.get('end_date')
+            or params.get('date_to')
+            or params.get('to')
+            or params.get('until')
+            or params.get(f'{field}__lte')
+        )
+
+        if start_raw:
+            start_dt = parse_date(str(start_raw)[:10])
+            if start_dt:
+                qs = qs.filter(**{f'{field}__gte': start_dt})
+        if end_raw:
+            end_dt = parse_date(str(end_raw)[:10])
+            if end_dt:
+                qs = qs.filter(**{f'{field}__lte': end_dt})
+        return qs
 
 
 class RoleFilteredSerializerMixin:

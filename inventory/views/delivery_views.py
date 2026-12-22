@@ -3,6 +3,7 @@ from rest_framework import viewsets, status, permissions
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from django.core.exceptions import ValidationError
+from core.mixins import DateRangeFilterMixin
 from core.permissions import DEFAULT_PERMISSIONS, READ_ALL, DIREKTUR_ADMIN, DIREKTUR, ADMIN, GUDANG
 from inventory.models import Delivery
 from inventory.serializers import DeliverySerializer
@@ -10,7 +11,8 @@ from inventory.services.delivery_service import confirm_delivery_atomic
 from config.exceptions import InsufficientStockError
 
 
-class DeliveryViewSet(viewsets.ModelViewSet):
+class DeliveryViewSet(DateRangeFilterMixin, viewsets.ModelViewSet):
+    date_filter_field = 'delivery_date'
     queryset = Delivery.objects.all().select_related(
         'sales_invoice', 'customer', 'created_by', 'confirmed_by'
     ).prefetch_related('items__product', 'items__sales_invoice_item')

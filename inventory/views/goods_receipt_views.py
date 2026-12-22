@@ -2,13 +2,15 @@ from rest_framework import viewsets, status, permissions
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from django.core.exceptions import ValidationError
+from core.mixins import DateRangeFilterMixin
 from core.permissions import DEFAULT_PERMISSIONS, READ_ALL, DIREKTUR_ADMIN, DIREKTUR, GUDANG
 from inventory.models import GoodsReceipt
 from inventory.serializers import GoodsReceiptSerializer
 from inventory.services.hpp_service import confirm_goods_receipt
 
 
-class GoodsReceiptViewSet(viewsets.ModelViewSet):
+class GoodsReceiptViewSet(DateRangeFilterMixin, viewsets.ModelViewSet):
+    date_filter_field = 'receipt_date'
     queryset = GoodsReceipt.objects.all().select_related(
         'supplier', 'purchase_order', 'created_by', 'received_by', 'confirmed_by'
     ).prefetch_related('items__product')
