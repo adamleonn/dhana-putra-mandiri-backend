@@ -200,26 +200,29 @@ def _call_gemini_text(report_type: str, title: str, period_label: str, facts: li
         serialized = serialized[:5000]
 
     digest = hashlib.sha256(f"{report_type}:{period_label}:{serialized}".encode('utf-8')).hexdigest()[:16]
-    cache_key = f"ai_report_summary_v2:{model}:{digest}"
+    cache_key = f"ai_report_summary_v3:{model}:{digest}"
     cached = cache.get(cache_key)
     if cached:
         return cached, model
 
     prompt = (
-        "Anda adalah analis keuangan & distribusi minyak goreng untuk CV Dhana Putra Mandiri. "
-        f"Buat ringkasan eksekutif Bahasa Indonesia untuk laporan '{title}' ({period_label}) "
-        "HANYA berdasarkan fakta & data berikut (jangan mengarang angka baru).\n"
-        "WAJIB ikuti format persis ini (tanpa markdown bold ** atau #):\n"
-        "RINGKASAN UTAMA:\n"
-        "<1 paragraf singkat 2-3 kalimat>\n\n"
-        "POIN PENTING:\n"
-        "- <poin 1>\n"
-        "- <poin 2>\n"
-        "- <poin 3>\n\n"
-        "REKOMENDASI:\n"
-        "- <rekomendasi 1>\n"
-        "- <rekomendasi 2>\n\n"
-        f"FAKTA TERVERIFIKASI:\n" + "\n".join(f"- {f}" for f in facts) + f"\n\nDATA JSON:\n{serialized}"
+        "Anda adalah Konsultan Keuangan Senior untuk Direksi CV Dhana Putra Mandiri (distributor minyak goreng). "
+        f"Susun ringkasan eksekutif yang rapi, padat, dan profesional dalam Bahasa Indonesia baku untuk laporan "
+        f"'{title}' ({period_label}) HANYA berdasarkan data berikut (dilarang mengarang angka).\n"
+        "Aturan penulisan WAJIB:\n"
+        "1. Gunakan format angka Indonesia yang konsisten (titik untuk ribuan, koma untuk desimal, mis. Rp 3.219.878.500 dan 9,8%).\n"
+        "2. Dilarang memakai markdown bold (**), heading (#), atau menulis bagian 'Fakta terverifikasi'.\n"
+        "3. Tulis HANYA tepat 3 bagian berikut:\n\n"
+        "RINGKASAN EKSEKUTIF:\n"
+        "<2 kalimat padat yang merangkum performa utama periode ini secara profesional>\n\n"
+        "TEMUAN UTAMA:\n"
+        "- <temuan kunci 1 dengan angka eksak>\n"
+        "- <temuan kunci 2 dengan angka eksak>\n"
+        "- <temuan kunci 3 (risiko/stok/tren) dengan angka eksak>\n\n"
+        "REKOMENDASI STRATEGIS:\n"
+        "- <langkah operasional konkret 1 untuk Direktur/Admin>\n"
+        "- <langkah operasional konkret 2 untuk efisiensi/pengadaan>\n\n"
+        f"DATA TERVERIFIKASI:\n" + "\n".join(f"- {f}" for f in facts) + f"\n\nDETAIL JSON:\n{serialized}"
     )
 
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
@@ -227,7 +230,7 @@ def _call_gemini_text(report_type: str, title: str, period_label: str, facts: li
         'contents': [{'parts': [{'text': prompt}]}],
         'generationConfig': {
             'temperature': 0.2,
-            'maxOutputTokens': 500,
+            'maxOutputTokens': 550,
         },
     }).encode('utf-8')
 
@@ -252,8 +255,11 @@ def _call_gemini_text(report_type: str, title: str, period_label: str, facts: li
                 .strip()
             )
             if text:
-                # Bersihkan markdown bold jika model menyisipkan **
                 text = text.replace('**', '')
+                # Hapus bagian duplikat jika model tetap menambahkan Fakta Terverifikasi
+                for marker in ('FAKTA TERVERIFIKASI:', 'Fakta terverifikasi:', 'DATA TERVERIFIKASI:'):
+                    if marker in text:
+                        text = text.split(marker, 1)[0].strip()
                 cache.set(cache_key, text, timeout=600)
                 return text, model
     except (URLError, HTTPError, TimeoutError, KeyError, IndexError, ValueError, TypeError):
@@ -268,10 +274,9 @@ def generate_ai_report_summary(report_type: str, data: dict, year: int) -> dict:
 
     gemini_res = _call_gemini_text(report_type, title, period_label, facts, data)
     if gemini_res:
-        summary_text, model_name = gemini_res
+        summary_text, _ = gemini_res
     else:
         summary_text = fallback_summary
-        model_name = 'gemini-2.5-flash (local-fallback)'
 
     return {
         'status': 'ok',
@@ -281,6 +286,6 @@ def generate_ai_report_summary(report_type: str, data: dict, year: int) -> dict:
         'year': year,
         'summary': summary_text,
         'facts': [{'text': f} for f in facts],
-        'model': model_name,
+        'model': '',
         'generated_at': timezone.now().isoformat(),
     }
