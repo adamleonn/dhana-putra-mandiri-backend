@@ -1,3 +1,4 @@
+from django.core.cache import cache
 from rest_framework import viewsets, status, permissions
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -24,8 +25,14 @@ class ProductViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=['get'], url_path='abc-analysis')
     def abc_analysis(self, request):
-        result = calculate_abc_classification()
-        return Response(result, status=status.HTTP_200_OK)
+        cache_key = 'inv:abc_analysis'
+        result = cache.get(cache_key)
+        if result is None:
+            result = calculate_abc_classification()
+            cache.set(cache_key, result, timeout=60)
+        res = Response(result, status=status.HTTP_200_OK)
+        res['Cache-Control'] = 'private, max-age=30'
+        return res
 
     @action(detail=False, methods=['get'], url_path='ai-forecast')
     def ai_forecast(self, request):
@@ -39,8 +46,14 @@ class ProductViewSet(viewsets.ModelViewSet):
                 {'error': 'Parameter horizon_days dan lookback_days harus berupa angka.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        result = generate_ai_inventory_forecast(horizon_days=horizon_int, lookback_days=lookback_int)
-        return Response(result, status=status.HTTP_200_OK)
+        cache_key = f'inv:ai_forecast:{horizon_int}:{lookback_int}'
+        result = cache.get(cache_key)
+        if result is None:
+            result = generate_ai_inventory_forecast(horizon_days=horizon_int, lookback_days=lookback_int)
+            cache.set(cache_key, result, timeout=120)
+        res = Response(result, status=status.HTTP_200_OK)
+        res['Cache-Control'] = 'private, max-age=30'
+        return res
 
 
     @action(detail=False, methods=['get'], url_path='stock-estimation')

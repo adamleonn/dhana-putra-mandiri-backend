@@ -198,4 +198,7 @@ def confirm_delivery_atomic(delivery: Delivery, confirmed_by) -> Delivery:
         }
     )
 
+    from django.core.cache import cache
+    cache.clear()
+
     return delivery

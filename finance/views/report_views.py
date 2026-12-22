@@ -1,6 +1,7 @@
 from rest_framework import viewsets, status, permissions
 from rest_framework.decorators import action
 from rest_framework.response import Response
+from django.core.cache import cache
 from django.utils import timezone
 from django.utils.dateparse import parse_date
 from core.permissions import DEFAULT_PERMISSIONS, MANAGEMENT
@@ -66,36 +67,73 @@ class FinancialReportsViewSet(viewsets.ViewSet):
         else:
             date_val = timezone.now().date()
 
-        report = generate_balance_sheet(date_val)
-        return Response(report, status=status.HTTP_200_OK)
+        cache_key = f"rpt:balance_sheet:{date_val.isoformat()}"
+        report = cache.get(cache_key)
+        if report is None:
+            report = generate_balance_sheet(date_val)
+            cache.set(cache_key, report, timeout=120)
+        res = Response(report, status=status.HTTP_200_OK)
+        res['Cache-Control'] = 'private, max-age=30'
+        return res
 
     @action(detail=False, methods=['get'], url_path='product-sales')
     def product_sales(self, request):
         year_val = _resolve_report_year(request)
-        report = generate_product_sales_report(year_val)
-        return Response(report, status=status.HTTP_200_OK)
+        cache_key = f"rpt:product_sales:{year_val}"
+        report = cache.get(cache_key)
+        if report is None:
+            report = generate_product_sales_report(year_val)
+            cache.set(cache_key, report, timeout=120)
+        res = Response(report, status=status.HTTP_200_OK)
+        res['Cache-Control'] = 'private, max-age=30'
+        return res
 
     @action(detail=False, methods=['get'], url_path='sales-trends')
     def sales_trends(self, request):
         year_val = _resolve_report_year(request)
-        trends = generate_sales_trends(year_val)
-        return Response({'year': year_val, 'trends': trends, 'sales_mix': sales_by_brand_and_size(year_val)})
+        cache_key = f"rpt:sales_trends:{year_val}"
+        payload = cache.get(cache_key)
+        if payload is None:
+            trends = generate_sales_trends(year_val)
+            payload = {'year': year_val, 'trends': trends, 'sales_mix': sales_by_brand_and_size(year_val)}
+            cache.set(cache_key, payload, timeout=120)
+        res = Response(payload, status=status.HTTP_200_OK)
+        res['Cache-Control'] = 'private, max-age=30'
+        return res
 
     @action(detail=False, methods=['get'], url_path='annual-report')
     def annual_report(self, request):
         year_val = _resolve_report_year(request)
-        report = generate_annual_report(year_val)
-        return Response(report, status=status.HTTP_200_OK)
+        cache_key = f"rpt:annual_report:{year_val}"
+        report = cache.get(cache_key)
+        if report is None:
+            report = generate_annual_report(year_val)
+            cache.set(cache_key, report, timeout=120)
+        res = Response(report, status=status.HTTP_200_OK)
+        res['Cache-Control'] = 'private, max-age=30'
+        return res
 
     @action(detail=False, methods=['get'], url_path='pie-charts')
     def pie_charts(self, request):
-        analytics = generate_pie_chart_analytics()
-        return Response(analytics, status=status.HTTP_200_OK)
+        cache_key = "rpt:pie_charts"
+        analytics = cache.get(cache_key)
+        if analytics is None:
+            analytics = generate_pie_chart_analytics()
+            cache.set(cache_key, analytics, timeout=120)
+        res = Response(analytics, status=status.HTTP_200_OK)
+        res['Cache-Control'] = 'private, max-age=30'
+        return res
 
     @action(detail=False, methods=['get'], url_path='brand-distribution')
     def brand_distribution(self, request):
-        analytics = generate_pie_chart_analytics()
-        return Response(analytics, status=status.HTTP_200_OK)
+        cache_key = "rpt:pie_charts"
+        analytics = cache.get(cache_key)
+        if analytics is None:
+            analytics = generate_pie_chart_analytics()
+            cache.set(cache_key, analytics, timeout=120)
+        res = Response(analytics, status=status.HTTP_200_OK)
+        res['Cache-Control'] = 'private, max-age=30'
+        return res
 
     @action(detail=False, methods=['get'], url_path='summary')
     def summary(self, request):

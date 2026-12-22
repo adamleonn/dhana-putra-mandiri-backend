@@ -231,8 +231,11 @@ class InventoryBusinessLogicTests(TestCase):
         - Direktur/Admin/Stakeholder get 200 OK with structured analytics
         - Gudang gets 403 Forbidden (monetary valuation hidden)
         """
+        from django.core.cache import cache
         from rest_framework.test import APIClient
         from django.contrib.auth.models import Group
+
+        cache.clear()
 
         self.product.current_stock = Decimal('40.00')
         self.product.moving_average_hpp = Decimal('170000.00')

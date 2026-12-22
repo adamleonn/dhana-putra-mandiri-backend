@@ -162,4 +162,7 @@ def confirm_goods_receipt(receipt: GoodsReceipt, confirmed_by) -> GoodsReceipt:
         }
     )
 
+    from django.core.cache import cache
+    cache.clear()
+
     return receipt
