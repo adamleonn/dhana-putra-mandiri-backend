@@ -1,6 +1,7 @@
 from decimal import Decimal
 from typing import Dict, Any, List
-from django.db.models import F, Sum
+from django.db.models import DecimalField, ExpressionWrapper, F, Sum
+from django.db.models.functions import Coalesce, ExtractMonth
 from django.utils import timezone
 from finance.models import SalesInvoice, SalesInvoiceItem
 
@@ -81,31 +82,54 @@ def generate_sales_trends(year=None) -> List[Dict[str, Any]]:
     if year is None:
         year = timezone.now().year
 
-    trends = []
     month_names = [
         'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
         'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
     ]
 
-    for m in range(1, 13):
-        invoices = SalesInvoice.objects.filter(
-            invoice_date__year=year,
-            invoice_date__month=m,
-            status__in=SALES_STATUSES
+    # Query 1: Agregasi total penjualan per bulan dalam 1 SQL query
+    sales_by_month = {
+        row['m']: (row['total_sales'] or Decimal('0.00'))
+        for row in (
+            SalesInvoice.objects.filter(
+                invoice_date__year=year,
+                status__in=SALES_STATUSES,
+            )
+            .annotate(m=ExtractMonth('invoice_date'))
+            .values('m')
+            .annotate(total_sales=Sum('total_amount'))
         )
-        total_sales = invoices.aggregate(Sum('total_amount'))['total_amount__sum'] or Decimal('0.00')
+    }
 
-        items = SalesInvoiceItem.objects.filter(
-            invoice__in=invoices
-        ).select_related('product')
+    # Query 2: Agregasi volume & HPP per bulan dalam 1 SQL query
+    billed_qty_expr = Coalesce('qty_delivered', 'qty_ordered')
+    cogs_expr = ExpressionWrapper(
+        billed_qty_expr * F('product__moving_average_hpp'),
+        output_field=DecimalField(max_digits=18, decimal_places=2),
+    )
+    items_by_month = {
+        row['m']: (
+            row['total_qty'] or Decimal('0.00'),
+            row['total_cogs'] or Decimal('0.00'),
+        )
+        for row in (
+            SalesInvoiceItem.objects.filter(
+                invoice__invoice_date__year=year,
+                invoice__status__in=SALES_STATUSES,
+            )
+            .annotate(m=ExtractMonth('invoice__invoice_date'))
+            .values('m')
+            .annotate(
+                total_qty=Sum(billed_qty_expr),
+                total_cogs=Sum(cogs_expr),
+            )
+        )
+    }
 
-        total_qty = Decimal('0.00')
-        cogs = Decimal('0.00')
-        for item in items:
-            q = item.effective_billed_qty
-            total_qty += q
-            cogs += (q * item.product.moving_average_hpp)
-
+    trends = []
+    for m in range(1, 13):
+        total_sales = sales_by_month.get(m, Decimal('0.00'))
+        total_qty, cogs = items_by_month.get(m, (Decimal('0.00'), Decimal('0.00')))
         gross_profit = total_sales - cogs
 
         trends.append({
