@@ -256,6 +256,18 @@ class FinanceSecurityAndLogicTests(TestCase):
         self.assertEqual(overtime, Decimal('170000.00'))
         self.assertEqual(net_profit, Decimal('230000.00'))
 
+    def test_ai_report_summary_endpoint_and_rbac(self):
+        self.client.force_authenticate(user=self.direktur)
+        res = self.client.get('/api/finance/reports/summary/?report=sales-trends&year=2025')
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertIn('summary', res.data)
+        self.assertIn('points', res.data)
+
+        # Gudang must be blocked (403)
+        self.client.force_authenticate(user=self.gudang_user)
+        res_gud = self.client.get('/api/finance/reports/summary/?report=sales-trends&year=2025')
+        self.assertEqual(res_gud.status_code, status.HTTP_403_FORBIDDEN)
+
 
 class DatabaseTriggerBalanceTests(TransactionTestCase):
     def test_postgresql_trigger_rejects_unbalanced_lines_at_commit(self):

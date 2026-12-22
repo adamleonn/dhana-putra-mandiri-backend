@@ -13,6 +13,7 @@ from finance.reports import (
     generate_annual_report,
     generate_pie_chart_analytics
 )
+from finance.services.ai_report_summary_service import generate_ai_report_summary
 
 
 def _resolve_report_year(request) -> int:
@@ -95,4 +96,30 @@ class FinancialReportsViewSet(viewsets.ViewSet):
     def brand_distribution(self, request):
         analytics = generate_pie_chart_analytics()
         return Response(analytics, status=status.HTTP_200_OK)
+
+    @action(detail=False, methods=['get'], url_path='summary')
+    def summary(self, request):
+        report_type = (request.query_params.get('report') or 'sales-trends').strip().lower()
+        year_val = _resolve_report_year(request)
+
+        if report_type == 'balance-sheet':
+            as_of = request.query_params.get('as_of_date')
+            date_val = parse_date(as_of) if as_of else timezone.now().date()
+            data = generate_balance_sheet(date_val or timezone.now().date())
+        elif report_type == 'product-sales':
+            data = generate_product_sales_report(year_val)
+        elif report_type == 'annual-report':
+            data = generate_annual_report(year_val)
+        elif report_type in ('pie-charts', 'brand-distribution'):
+            data = generate_pie_chart_analytics()
+        else:
+            report_type = 'sales-trends'
+            data = {
+                'year': year_val,
+                'trends': generate_sales_trends(year_val),
+                'sales_mix': sales_by_brand_and_size(year_val),
+            }
+
+        result = generate_ai_report_summary(report_type=report_type, data=data, year=year_val)
+        return Response(result, status=status.HTTP_200_OK)
 

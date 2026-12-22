@@ -73,7 +73,7 @@ def _generate_gemini_summary(summary_payload: dict) -> tuple[str, str]:
         f"{json.dumps(summary_payload, ensure_ascii=False)}"
     )
 
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
     body = json.dumps({
         'contents': [{'parts': [{'text': prompt}]}],
         'generationConfig': {'temperature': 0.3, 'maxOutputTokens': 350},
@@ -82,7 +82,10 @@ def _generate_gemini_summary(summary_payload: dict) -> tuple[str, str]:
     req = urllib_request.Request(
         url,
         data=body,
-        headers={'Content-Type': 'application/json'},
+        headers={
+            'Content-Type': 'application/json',
+            'x-goog-api-key': api_key,
+        },
         method='POST',
     )
     try:
