@@ -2,8 +2,10 @@ from rest_framework import viewsets, status, permissions
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from django.utils import timezone
+from django.utils.dateparse import parse_date
 from core.permissions import DEFAULT_PERMISSIONS, MANAGEMENT
-from finance.reports.sales_reports import sales_by_brand_and_size
+from finance.models import SalesInvoice
+from finance.reports.sales_reports import SALES_STATUSES, sales_by_brand_and_size
 from finance.reports import (
     generate_balance_sheet,
     generate_product_sales_report,
@@ -11,6 +13,32 @@ from finance.reports import (
     generate_annual_report,
     generate_pie_chart_analytics
 )
+
+
+def _resolve_report_year(request) -> int:
+    """Resolve target year from ?year=, ?end_date=/?start_date=, or latest year with sales."""
+    year = request.query_params.get('year')
+    if year and year.isdigit():
+        return int(year)
+
+    for key in ('end_date', 'to', 'date_to', 'start_date', 'from', 'date_from', 'as_of_date'):
+        raw = request.query_params.get(key)
+        if raw:
+            parsed = parse_date(raw)
+            if parsed:
+                return parsed.year
+
+    current_year = timezone.now().year
+    if SalesInvoice.objects.filter(invoice_date__year=current_year, status__in=SALES_STATUSES).exists():
+        return current_year
+
+    latest = (
+        SalesInvoice.objects.filter(status__in=SALES_STATUSES)
+        .order_by('-invoice_date')
+        .values_list('invoice_date__year', flat=True)
+        .first()
+    )
+    return latest or current_year
 
 
 class FinancialReportsViewSet(viewsets.ViewSet):
@@ -42,22 +70,19 @@ class FinancialReportsViewSet(viewsets.ViewSet):
 
     @action(detail=False, methods=['get'], url_path='product-sales')
     def product_sales(self, request):
-        year = request.query_params.get('year')
-        year_val = int(year) if year and year.isdigit() else timezone.now().year
+        year_val = _resolve_report_year(request)
         report = generate_product_sales_report(year_val)
         return Response(report, status=status.HTTP_200_OK)
 
     @action(detail=False, methods=['get'], url_path='sales-trends')
     def sales_trends(self, request):
-        year = request.query_params.get('year')
-        year_val = int(year) if year and year.isdigit() else timezone.now().year
+        year_val = _resolve_report_year(request)
         trends = generate_sales_trends(year_val)
         return Response({'year': year_val, 'trends': trends, 'sales_mix': sales_by_brand_and_size(year_val)})
 
     @action(detail=False, methods=['get'], url_path='annual-report')
     def annual_report(self, request):
-        year = request.query_params.get('year')
-        year_val = int(year) if year and year.isdigit() else timezone.now().year
+        year_val = _resolve_report_year(request)
         report = generate_annual_report(year_val)
         return Response(report, status=status.HTTP_200_OK)
 
